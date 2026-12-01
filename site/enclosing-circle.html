@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>六件落点最小罩圆</title>
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #6b7280;
+    --grid: #e5e7eb;
+    --axis: #9ca3af;
+    --cover: #2563eb;
+    --cover-fill: rgba(37, 99, 235, 0.06);
+    --solid: #dc2626;
+    --hollow: #0f766e;
+    --outside: #7c3aed;
+    --center: #111827;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    color: var(--ink);
+    background: #f8fafc;
+    padding: 24px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .grid line { stroke: var(--grid); stroke-width: 1; }
+  .axis line { stroke: var(--axis); stroke-width: 1.4; }
+  .tick-label { font-size: 11px; fill: var(--muted); }
+  .axis-label { font-size: 12px; fill: var(--muted); }
+  .cover {
+    fill: var(--cover-fill);
+    stroke: var(--cover);
+    stroke-width: 2;
+  }
+  .center-mark { fill: var(--center); }
+  .center-guide { stroke: var(--center); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.45; }
+  .pt-solid { fill: var(--solid); stroke: #fff; stroke-width: 1.5; }
+  .pt-hollow { fill: #fff; stroke: var(--hollow); stroke-width: 2.2; }
+  .pt-outside { fill: #fff; stroke: var(--outside); stroke-width: 2; stroke-dasharray: 3 2; }
+  .pt-label { font-size: 12px; font-weight: 600; }
+  .lbl-solid { fill: var(--solid); }
+  .lbl-hollow { fill: var(--hollow); }
+  .lbl-outside { fill: var(--outside); }
+  .center-label { font-size: 12px; fill: var(--center); font-weight: 600; }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 16px;
+    margin-top: 12px; font-size: 13px;
+  }
+  .legend .item { display: flex; align-items: center; gap: 7px; }
+  .swatch { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .sw.solid { background: var(--solid); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--solid); }
+  .sw.hollow { background: #fff; border: 2.2px solid var(--hollow); }
+  .sw.outside { background: #fff; border: 2px dashed var(--outside); }
+  .sw.center { background: var(--center); }
+  .sw.cover { background: var(--cover-fill); border: 2px solid var(--cover); border-radius: 50%; }
+  table {
+    width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 13px;
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden;
+  }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid #eef2f7; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: #f1f5f9; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .tag { font-size: 11px; padding: 1px 8px; border-radius: 999px; font-weight: 600; }
+  .tag.solid { background: #fee2e2; color: var(--solid); }
+  .tag.hollow { background: #ccfbf1; color: var(--hollow); }
+  .tag.outside { background: #ede9fe; color: var(--outside); }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; line-height: 1.7; }
+  code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>六件落点 · 最小罩圆</h1>
+  <div class="sub">整圆罩住六件，半径收到最小；圆心 (3, 1.375)，半径 3.3001。三件贴边（实心），三件在内（空心）；(6,4) 与 (0,4) 在罩外。</div>
+
+  <div class="card">
+    <svg id="plot" viewBox="0 0 760 640" role="img" aria-label="六件落点与最小罩圆示意图"></svg>
+    <div class="legend">
+      <span class="item"><span class="swatch cover"></span>罩子（整圆，r = 3.3001）</span>
+      <span class="item"><span class="swatch solid"></span>贴边三件（实心）</span>
+      <span class="item"><span class="swatch hollow"></span>罩内三件（空心）</span>
+      <span class="item"><span class="swatch outside"></span>罩外 (6,4) / (0,4)</span>
+      <span class="item"><span class="swatch center"></span>圆心 (3, 1.375)</span>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>落点 (x, y)</th>
+        <th>到圆心距离</th>
+        <th>与半径 3.3001 比较</th>
+        <th>状态</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <p class="note">
+    圆心纵坐标 1.375 ＝ 11 ÷ 8。贴边三件 (0,0)、(6,0)、(5,4) 决定圆的大小；
+    罩内 (1,3)、(3,1)、(4,2) 只被罩住、不把圆撑大。再收小半径，贴边三件中必有一件露出，故此版不再收。
+    六件落点本身没有圆弧，罩子是后放上去的整圆。
+  </p>
+</div>
+
+<script>
+(function () {
+  // ---- 几何数据（与库核验一致） ----
+  var center = { x: 3, y: 1.375 };
+  var radius = Math.sqrt(Math.pow(3, 2) + Math.pow(1.375, 2)); // 3.3000946...
+  var boundary = [[0,0],[6,0],[5,4]];          // 贴边：实心
+  var inside   = [[1,3],[3,1],[4,2]];          // 罩内：空心
+  var outside  = [[6,4],[0,4]];                // 罩外
+
+  // ---- 坐标映射：世界坐标 -> SVG（y 轴向上） ----
+  var W = 760, H = 640, M = 60;
+  var xMin = -1.2, xMax = 7.2, yMin = -2.4, yMax = 5.6;
+  var sx = (W - 2 * M) / (xMax - xMin);
+  var sy = (H - 2 * M) / (yMax - yMin);
+  function X(x) { return M + (x - xMin) * sx; }
+  function Y(y) { return H - M - (y - yMin) * sy; }
+
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.getElementById("plot");
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(n);
+    return n;
+  }
+  function text(x, y, str, cls, anchor) {
+    var t = el("text", { x: x, y: y, class: cls, "text-anchor": anchor || "start" });
+    t.textContent = str;
+    return t;
+  }
+
+  // 网格
+  var grid = el("g", { class: "grid" });
+  for (var gx = Math.ceil(xMin); gx <= Math.floor(xMax); gx++) {
+    el("line", { x1: X(gx), y1: Y(yMin), x2: X(gx), y2: Y(yMax) }, grid);
+  }
+  for (var gy = Math.ceil(yMin); gy <= Math.floor(yMax); gy++) {
+    el("line", { x1: X(xMin), y1: Y(gy), x2: X(xMax), y2: Y(gy) }, grid);
+  }
+
+  // 坐标轴
+  var axis = el("g", { class: "axis" });
+  el("line", { x1: X(xMin), y1: Y(0), x2: X(xMax), y2: Y(0) }, axis);
+  el("line", { x1: X(0), y1: Y(yMin), x2: X(0), y2: Y(yMax) }, axis);
+  for (var tx = Math.ceil(xMin); tx <= Math.floor(xMax); tx++) {
+    text(X(tx), Y(0) + 16, String(tx), "tick-label", "middle");
+  }
+  for (var ty = Math.ceil(yMin); ty <= Math.floor(yMax); ty++) {
+    if (ty === 0) continue;
+    text(X(0) - 8, Y(ty) + 4, String(ty), "tick-label", "end");
+  }
+  text(X(xMax) - 4, Y(0) - 8, "x", "axis-label", "end");
+  text(X(0) + 8, Y(yMax) + 4, "y", "axis-label");
+
+  // 圆心十字辅助线
+  el("line", { x1: X(center.x), y1: Y(yMin), x2: X(center.x), y2: Y(yMax), class: "center-guide" });
+  el("line", { x1: X(xMin), y1: Y(center.y), x2: X(xMax), y2: Y(center.y), class: "center-guide" });
+
+  // 罩子：整圆
+  el("circle", {
+    cx: X(center.x), cy: Y(center.y), r: radius * sx, class: "cover"
+  });
+
+  function drawPoint(p, kind, dx, dy) {
+    var cls = kind === "solid" ? "pt-solid"
+            : kind === "hollow" ? "pt-hollow" : "pt-outside";
+    el("circle", { cx: X(p[0]), cy: Y(p[1]), r: 7, class: cls });
+    text(X(p[0]) + dx, Y(p[1]) + dy,
+         "(" + p[0] + ", " + p[1] + ")",
+         "pt-label lbl-" + kind, "start");
+  }
+
+  // 罩外两点先画（衬底），再画六件
+  outside.forEach(function (p, i) { drawPoint(p, "outside", 11, i === 0 ? -10 : 18); });
+  boundary.forEach(function (p) { drawPoint(p, "solid", 11, -10); });
+  inside.forEach(function (p, i) {
+    var off = [[11,-10],[11,18],[11,-10]][i];
+    drawPoint(p, "hollow", off[0], off[1]);
+  });
+
+  // 圆心点 + 标签
+  el("circle", { cx: X(center.x), cy: Y(center.y), r: 4.5, class: "center-mark" });
+  text(X(center.x) + 9, Y(center.y) + 18,
+       "圆心 (3, 1.375)", "center-label");
+
+  // ---- 数据表 ----
+  function dist(p) {
+    return Math.sqrt(Math.pow(p[0] - center.x, 2) + Math.pow(p[1] - center.y, 2));
+  }
+  function row(p, kind, label) {
+    var d = dist(p);
+    var cmp = d <= radius + 1e-9
+      ? (Math.abs(d - radius) < 1e-6 ? "＝ 半径（贴边）" : "＜ 半径")
+      : "＞ 半径";
+    return '<tr><td>(' + p[0] + ', ' + p[1] + ')</td>' +
+           '<td>' + d.toFixed(4) + '</td>' +
+           '<td>' + cmp + '</td>' +
+           '<td><span class="tag ' + kind + '">' + label + '</span></td></tr>';
+  }
+  var html = "";
+  boundary.forEach(function (p) { html += row(p, "solid", "贴边"); });
+  inside.forEach(function (p) { html += row(p, "hollow", "罩内"); });
+  outside.forEach(function (p) { html += row(p, "outside", "罩外"); });
+  document.getElementById("rows").innerHTML = html;
+})();
+</script>
+</body>
+</html>
